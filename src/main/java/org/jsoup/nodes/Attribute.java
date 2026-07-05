@@ -29,22 +29,12 @@ public class Attribute implements Map.Entry<String, String>, Cloneable  {
     @Nullable private String val;
     @Nullable Attributes parent; // used to update the holding Attributes when the key / value is changed via this interface
 
-    /**
-     * Create a new attribute from unencoded (raw) key and value.
-     * @param key attribute key; case is preserved.
-     * @param value attribute value (may be null)
-     * @see #createFromEncoded
-     */
+   
     public Attribute(String key, @Nullable String value) {
         this(key, value, null);
     }
 
-    /**
-     * Create a new attribute from unencoded (raw) key and value.
-     * @param key attribute key; case is preserved.
-     * @param val attribute value (may be null)
-     * @param parent the containing Attributes (this Attribute is not automatically added to said Attributes)
-     * @see #createFromEncoded*/
+  
     public Attribute(String key, @Nullable String val, @Nullable Attributes parent) {
         Validate.notNull(key);
         key = key.trim();
@@ -54,19 +44,13 @@ public class Attribute implements Map.Entry<String, String>, Cloneable  {
         this.parent = parent;
     }
 
-    /**
-     Get the attribute's key (aka name).
-     @return the attribute key
-     */
+ 
     @Override
     public String getKey() {
         return key;
     }
 
-    /**
-     Set the attribute key; case is preserved.
-     @param key the new key; must not be null
-     */
+  
     public void setKey(String key) {
         Validate.notNull(key);
         key = key.trim();
@@ -81,28 +65,17 @@ public class Attribute implements Map.Entry<String, String>, Cloneable  {
         this.key = key;
     }
 
-    /**
-     Get the attribute value. Will return an empty string if the value is not set.
-     @return the attribute value
-     */
+ 
     @Override
     public String getValue() {
         return Attributes.checkNotNull(val);
     }
 
-    /**
-     * Check if this Attribute has a value. Set boolean attributes have no value.
-     * @return if this is a boolean attribute / attribute without a value
-     */
+    
     public boolean hasDeclaredValue() {
         return val != null;
     }
 
-    /**
-     Set the attribute value.
-     @param val the new attribute value; may be null (to set an enabled boolean attribute)
-     @return the previous value (if was null; an empty string)
-     */
     @Override public String setValue(@Nullable String val) {
         String oldVal = this.val;
         if (parent != null) {
@@ -116,38 +89,20 @@ public class Attribute implements Map.Entry<String, String>, Cloneable  {
         return Attributes.checkNotNull(oldVal);
     }
 
-    /**
-     Get this attribute's key prefix, if it has one; else the empty string.
-     <p>For example, the attribute {@code og:title} has prefix {@code og}, and local {@code title}.</p>
-
-     @return the tag's prefix
-     @since 1.20.1
-     */
     public String prefix() {
         int pos = key.indexOf(':');
         if (pos == -1) return "";
         else return key.substring(0, pos);
     }
 
-    /**
-     Get this attribute's local name. The local name is the name without the prefix (if any).
-     <p>For example, the attribute key {@code og:title} has local name {@code title}.</p>
 
-     @return the tag's local name
-     @since 1.20.1
-     */
     public String localName() {
         int pos = key.indexOf(':');
         if (pos == -1) return key;
         else return key.substring(pos + 1);
     }
 
-    /**
-     Get this attribute's namespace URI, if the attribute was prefixed with a defined namespace name. Otherwise, returns
-     the empty string. These will only be defined if using the XML parser.
-     @return the tag's namespace URI, or empty string if not defined
-     @since 1.20.1
-     */
+   
     public String namespace() {
         // set as el.attributes.userData(SharedConstants.XmlnsAttr + prefix, ns)
         if (parent != null) {
@@ -168,18 +123,7 @@ public class Attribute implements Map.Entry<String, String>, Cloneable  {
         return StringUtil.releaseBuilder(sb);
     }
 
-    /**
-     Get the source ranges (start to end positions) in the original input source from which this attribute's <b>name</b>
-     and <b>value</b> were parsed.
-     <p>Position tracking must be enabled prior to parsing the content.</p>
-     @return the ranges for the attribute's name and value, or {@code untracked} if the attribute does not exist or its range
-     was not tracked.
-     @see org.jsoup.parser.Parser#setTrackPosition(boolean)
-     @see Attributes#sourceRange(String)
-     @see Node#sourceRange()
-     @see Element#endSourceRange()
-     @since 1.17.1
-     */
+
     public Range.AttributeRange sourceRange() {
         if (parent == null) return Range.AttributeRange.UntrackedAttr;
         return parent.sourceRange(key);
@@ -219,12 +163,7 @@ public class Attribute implements Map.Entry<String, String>, Cloneable  {
 
     private static final Pattern xmlKeyReplace = Pattern.compile("[^-a-zA-Z0-9_:.]+");
     private static final Pattern htmlKeyReplace = Pattern.compile("[\\x00-\\x1f\\x7f-\\x9f \"'/=]+");
-    /**
-     * Get a valid attribute key for the given syntax. If the key is not valid, it will be coerced into a valid key.
-     * @param key the original attribute key
-     * @param syntax HTML or XML
-     * @return the original key if it's valid; a key with invalid characters replaced with "_" otherwise; or null if a valid key could not be created.
-     */
+ 
     @Nullable public static String getValidKey(String key, Syntax syntax) {
         if (syntax == Syntax.xml && !isValidXmlKey(key)) {
             key = xmlKeyReplace.matcher(key).replaceAll("_");
@@ -243,15 +182,28 @@ public class Attribute implements Map.Entry<String, String>, Cloneable  {
         // =~ [a-zA-Z_:][-a-zA-Z0-9_:.]*
         final int length = key.length();
         if (length == 0) return false;
-        char c = key.charAt(0);
-        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == ':'))
+        if (!isXmlNameStartChar(key.charAt(0)))
             return false;
         for (int i = 1; i < length; i++) {
-            c = key.charAt(i);
-            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ':' || c == '.'))
+            if (!isXmlNameChar(key.charAt(i)))
                 return false;
         }
         return true;
+    }
+
+    /** ascii letter check, shared by the XML name start/continuation predicates below */
+    private static boolean isAsciiLetter(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+    }
+
+    /** the first character of a valid XML name may be a letter, underscore, or colon */
+    private static boolean isXmlNameStartChar(char c) {
+        return isAsciiLetter(c) || c == '_' || c == ':';
+    }
+
+    /** subsequent characters of a valid XML name may additionally be digits, hyphens, or periods */
+    private static boolean isXmlNameChar(char c) {
+        return isAsciiLetter(c) || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == ':' || c == '.';
     }
 
     private static boolean isValidHtmlKey(String key) {
@@ -266,21 +218,12 @@ public class Attribute implements Map.Entry<String, String>, Cloneable  {
         return true;
     }
 
-    /**
-     Get the string representation of this attribute, implemented as {@link #html()}.
-     @return string
-     */
     @Override
     public String toString() {
         return html();
     }
 
-    /**
-     * Create a new Attribute from an unencoded key and a HTML attribute encoded value.
-     * @param unencodedKey assumes the key is not encoded, as can be only run of simple \w chars.
-     * @param encodedValue HTML attribute encoded value
-     * @return attribute
-     */
+    
     public static Attribute createFromEncoded(String unencodedKey, String encodedValue) {
         String value = Entities.unescape(encodedValue, true);
         return new Attribute(unencodedKey, value, null); // parent will get set when Put
@@ -294,13 +237,7 @@ public class Attribute implements Map.Entry<String, String>, Cloneable  {
         return key.startsWith(Attributes.dataPrefix) && key.length() > Attributes.dataPrefix.length();
     }
 
-    /**
-     * Collapsible if it's a boolean attribute and value is empty or same as name
-     * 
-     * @param out output settings
-     * @return  Returns whether collapsible or not
-     * @deprecated internal method; use {@link #shouldCollapseAttribute(String, String, Document.OutputSettings)} instead. Will be removed in jsoup 1.24.1.
-     */
+   
     @Deprecated
     protected final boolean shouldCollapseAttribute(Document.OutputSettings out) {
         return shouldCollapseAttribute(key, val, out);
@@ -312,9 +249,7 @@ public class Attribute implements Map.Entry<String, String>, Cloneable  {
                 (val == null || (val.isEmpty() || val.equalsIgnoreCase(key)) && Attribute.isBooleanAttribute(key)));
     }
 
-    /**
-     * Checks if this attribute name is defined as a boolean attribute in HTML5
-     */
+  
     public static boolean isBooleanAttribute(final String key) {
         return Arrays.binarySearch(booleanAttributes, Normalizer.lowerCase(key)) >= 0;
     }
